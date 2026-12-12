@@ -13,38 +13,355 @@ jobs:
       - name: 1. Checkout Repository Code
         uses: actions/checkout@v4
 
-      - name: 2. Extract ZIP automatically if uploaded
+      - name: 2. Extract ZIP if present & Ensure www/index.html exists
         run: |
           if ls *.zip 1> /dev/null 2>&1; then
-            echo "ZIP file found, extracting..."
-            unzip -o "*.zip" -d extracted_temp
-            if [ -f "extracted_temp/package.json" ]; then
-              cp -rf extracted_temp/* .
-            else
-              SUBDIR=$(find extracted_temp -maxdepth 2 -name "package.json" -exec dirname {} \; | head -n 1)
-              if [ -n "$SUBDIR" ]; then
-                cp -rf "$SUBDIR"/* .
-              fi
-            fi
+            unzip -o "*.zip" -d extracted_temp || true
+            cp -rn extracted_temp/* . 2>/dev/null || true
             rm -rf extracted_temp
           fi
-          if [ ! -f "package.json" ]; then
-            echo "ERROR: package.json nahi mila! Kripya pehle AFZ_Transport_APK_GitHub_YML_Project.zip upload karein."
-            exit 1
+          mkdir -p www/assets
+          if [ -f "logo.png" ] && [ ! -f "www/assets/logo.png" ]; then
+            cp logo.png www/assets/logo.png
           fi
+          cat << 'EOF' > www/index.html
+          <!DOCTYPE html>
+          <html lang="hi">
+          <head>
+            <meta charset="UTF-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+            <title>AFZ Transport — Bilty & Dispatch Tracker</title>
+            <style>
+              :root {
+                --yellow: #F7DC1B; --black: #111111; --card: #1C1C1E; --card-light: #262629;
+                --text: #F5F5F7; --muted: #A1A1A6; --green: #30D158; --blue: #0A84FF;
+                --orange: #FF9F0A; --red: #FF453A; --border: #333336;
+              }
+              * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+              body { background: var(--black); color: var(--text); padding-bottom: 85px; }
+              header {
+                background: var(--yellow); color: var(--black); padding: 12px 16px;
+                display: flex; align-items: center; justify-content: space-between;
+                position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+              }
+              .brand { display: flex; align-items: center; gap: 10px; }
+              .brand img { width: 44px; height: 44px; border-radius: 10px; border: 2px solid var(--black); object-fit: cover; background: var(--yellow); }
+              .brand h1 { font-size: 18px; font-weight: 800; line-height: 1.1; }
+              .brand p { font-size: 11px; font-weight: 600; opacity: 0.85; }
+              .header-actions { display: flex; gap: 8px; }
+              .btn-icon { background: var(--black); color: var(--yellow); border: none; padding: 8px 11px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
+              .sync-bar { background: #1D1D1F; padding: 8px 16px; font-size: 12px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
+              .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--orange); }
+              .status-dot.connected { background: var(--green); }
+              .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px 14px 4px; }
+              .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 6px; text-align: center; }
+              .kpi .num { font-size: 20px; font-weight: 800; color: var(--yellow); }
+              .kpi .lbl { font-size: 10px; color: var(--muted); margin-top: 2px; font-weight: 600; }
+              .tabs { display: flex; gap: 6px; overflow-x: auto; padding: 10px 14px; }
+              .tab { background: var(--card); color: var(--muted); border: 1px solid var(--border); padding: 7px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+              .tab.active { background: var(--yellow); color: var(--black); border-color: var(--yellow); font-weight: 800; }
+              .search-box { padding: 0 14px 10px; }
+              .search-box input { width: 100%; background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 10px 14px; border-radius: 10px; font-size: 14px; outline: none; }
+              .list { padding: 0 14px; display: flex; flex-direction: column; gap: 12px; }
+              .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+              .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+              .transport-name { font-size: 15px; font-weight: 800; color: var(--yellow); }
+              .lr-num { font-size: 16px; font-weight: 800; margin-top: 2px; }
+              .badge { padding: 4px 9px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+              .b-transit { background: rgba(10,132,255,0.2); color: #64D2FF; }
+              .b-arrived { background: rgba(255,159,10,0.25); color: #FFD60A; }
+              .b-tempo { background: rgba(191,90,242,0.25); color: #DA8FFF; }
+              .b-issue { background: rgba(255,69,58,0.25); color: #FF6961; }
+              .b-delivered { background: rgba(48,209,88,0.22); color: #32D74B; }
+              .meta { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; font-size: 12px; color: var(--muted); }
+              .meta span b { color: var(--text); }
+              .controls { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+              select { background: var(--card-light); color: var(--text); border: 1px solid var(--border); padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 600; width: 100%; }
+              .btn-row { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 6px; }
+              .btn-sm { padding: 8px 6px; border-radius: 8px; border: none; font-size: 11px; font-weight: 700; cursor: pointer; text-align: center; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+              .btn-track { background: #2C2C2E; color: var(--text); border: 1px solid var(--border); }
+              .btn-call { background: #1C3A27; color: #32D74B; border: 1px solid #285E3B; }
+              .btn-wa { background: #25D366; color: #000000; }
+              .dir-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+              .dir-info h3 { font-size: 14px; color: var(--yellow); font-weight: 700; }
+              .dir-info p { font-size: 12px; color: var(--muted); margin-top: 3px; }
+              .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #18181A; border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 0; z-index: 100; }
+              .nav-btn { background: none; border: none; color: var(--muted); font-size: 11px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; }
+              .nav-btn.active { color: var(--yellow); }
+              .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.82); z-index: 200; padding: 16px; overflow-y: auto; align-items: center; justify-content: center; }
+              .modal.open { display: flex; }
+              .modal-box { background: var(--card); border: 1px solid var(--yellow); border-radius: 16px; padding: 18px; width: 100%; max-width: 460px; }
+              .modal-box h2 { font-size: 17px; color: var(--yellow); margin-bottom: 12px; }
+              .field { margin-bottom: 10px; }
+              .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+              .field input, .field select { width: 100%; background: var(--black); border: 1px solid var(--border); color: var(--text); padding: 9px 11px; border-radius: 8px; font-size: 13px; }
+              .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+              .modal-btns { display: flex; gap: 8px; margin-top: 14px; }
+              .btn-primary { flex: 1; background: var(--yellow); color: var(--black); border: none; padding: 11px; border-radius: 9px; font-weight: 800; font-size: 14px; cursor: pointer; }
+              .btn-cancel { background: #2C2C2E; color: var(--text); border: none; padding: 11px 16px; border-radius: 9px; font-weight: 700; cursor: pointer; }
+              .empty { text-align: center; padding: 36px 16px; color: var(--muted); font-size: 13px; }
+            </style>
+          </head>
+          <body>
+            <header>
+              <div class="brand">
+                <img src="assets/logo.png" onerror="this.style.display='none'" alt="AFZ" />
+                <div>
+                  <h1>AFZ TRANSPORT</h1>
+                  <p>Afzal Furniture Pvt. Ltd. • Kanti</p>
+                </div>
+              </div>
+              <div class="header-actions">
+                <button class="btn-icon" onclick="openAddModal()">+ नई बिल्टी</button>
+                <button class="btn-icon" onclick="syncFromSheet()">↻ Sync</button>
+              </div>
+            </header>
+            <div class="sync-bar">
+              <div><span class="status-dot" id="syncDot"></span><span id="syncText">Local Mode (Sheet URL सेट करें)</span></div>
+              <button style="background:none;border:none;color:var(--yellow);font-size:12px;font-weight:700;cursor:pointer;" onclick="openSettingsModal()">⚙ Sheet Link</button>
+            </div>
+            <div id="viewTracker">
+              <div class="kpi-grid">
+                <div class="kpi"><div class="num" id="kTotal">0</div><div class="lbl">कुल बिल्टी</div></div>
+                <div class="kpi"><div class="num" id="kTransit" style="color:#64D2FF;">0</div><div class="lbl">रास्ते में</div></div>
+                <div class="kpi"><div class="num" id="kArrived" style="color:#FFD60A;">0</div><div class="lbl">गोडाउन आ गया</div></div>
+                <div class="kpi"><div class="num" id="kDelivered" style="color:#32D74B;">0</div><div class="lbl">डिलीवर</div></div>
+              </div>
+              <div class="tabs">
+                <button class="tab active" onclick="setFilter('ALL', this)">सभी (All)</button>
+                <button class="tab" onclick="setFilter('Arrived at Godown', this)">गोडाउन आ गया</button>
+                <button class="tab" onclick="setFilter('In-Transit', this)">रास्ते में</button>
+                <button class="tab" onclick="setFilter('Tempo Sent', this)">टेम्पो भेजा</button>
+                <button class="tab" onclick="setFilter('Undelivered / Issue', this)">इश्यू / पेंडिंग</button>
+                <button class="tab" onclick="setFilter('Delivered', this)">डिलीवर</button>
+              </div>
+              <div class="search-box">
+                <input type="text" id="searchInput" placeholder="LR / AWB नंबर, ट्रांसपोर्ट या शहर खोजें..." oninput="renderList()" />
+              </div>
+              <div class="list" id="shipmentList"></div>
+            </div>
+            <div id="viewDirectory" style="display:none; padding: 14px;">
+              <h3 style="color:var(--yellow); font-size:14px; margin-bottom:10px;">1. पिकअप टेम्पो ड्राइवर (Priority Order)</h3>
+              <div class="list" style="padding:0; margin-bottom:18px;" id="tempoDirList"></div>
+              <h3 style="color:var(--yellow); font-size:14px; margin-bottom:10px;">2. ट्रांसपोर्ट और कूरियर ऑफिस (Muzaffarpur)</h3>
+              <div class="list" style="padding:0;" id="transportDirList"></div>
+            </div>
+            <nav class="bottom-nav">
+              <button class="nav-btn active" id="navTracker" onclick="switchView('tracker')"><span>📦</span><span>बिल्टी ट्रैकर</span></button>
+              <button class="nav-btn" onclick="openAddModal()"><span>➕</span><span>नई एंट्री</span></button>
+              <button class="nav-btn" id="navDirectory" onclick="switchView('directory')"><span>📞</span><span>नंबर & लिंक</span></button>
+            </nav>
+            <div class="modal" id="addModal">
+              <div class="modal-box">
+                <h2>+ नई बिल्टी / LR जोड़ें</h2>
+                <div class="grid-2">
+                  <div class="field"><label>ट्रांसपोर्ट कंपनी</label>
+                    <select id="fTransport">
+                      <option value="VRL Logistics">VRL Logistics</option>
+                      <option value="DTDC Express">DTDC Express</option>
+                      <option value="OM Logistics">OM Logistics</option>
+                      <option value="V-Xpress">V-Xpress</option>
+                      <option value="Delhivery">Delhivery</option>
+                      <option value="Shree Azad Transolutions">Shree Azad Transolutions</option>
+                      <option value="Other">अन्य (Other)</option>
+                    </select>
+                  </div>
+                  <div class="field"><label>LR / AWB नंबर *</label><input type="text" id="fLr" placeholder="उदा. 1104283068" /></div>
+                </div>
+                <div class="grid-2">
+                  <div class="field"><label>कहाँ से आया</label><input type="text" id="fOrigin" placeholder="Bengaluru / Rajkot" /></div>
+                  <div class="field"><label>कुल पैकेज (Pkgs)</label><input type="number" id="fPkgs" placeholder="24" /></div>
+                </div>
+                <div class="grid-2">
+                  <div class="field"><label>डिलीवरी टाइप</label>
+                    <select id="fDeliveryType"><option value="Office Delivery">Office Delivery</option><option value="Door Delivery">Door Delivery</option></select>
+                  </div>
+                  <div class="field"><label>स्टेटस</label>
+                    <select id="fStatus">
+                      <option value="In-Transit">In-Transit</option><option value="Arrived at Godown">Arrived at Godown</option>
+                      <option value="Tempo Sent">Tempo Sent</option><option value="Undelivered / Issue">Undelivered / Issue</option>
+                      <option value="Delivered">Delivered</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div class="field"><label>टेम्पो ड्राइवर</label>
+                    <select id="fTempo">
+                      <option value="Pending">Pending</option><option value="AFZ Tempo 1 - Kalam">AFZ Tempo 1 - Kalam (1st)</option>
+                      <option value="AFZ Tempo 2 - Bharat">AFZ Tempo 2 - Bharat (2nd)</option><option value="Direct Door Delivery">Direct Door Delivery</option>
+                    </select>
+                  </div>
+                  <div class="field"><label>बुकिंग तारीख</label><input type="date" id="fDate" /></div>
+                </div>
+                <div class="field"><label>नोट्स / भाड़ा</label><input type="text" id="fNotes" placeholder="To-Pay ₹2500 या लोकेशन" /></div>
+                <div class="modal-btns">
+                  <button class="btn-cancel" onclick="closeModal('addModal')">रद्द करें</button>
+                  <button class="btn-primary" onclick="saveNewBilty()">सेव & Sheet में भेजें</button>
+                </div>
+              </div>
+            </div>
+            <div class="modal" id="settingsModal">
+              <div class="modal-box">
+                <h2>⚙ Google Sheet & ड्राइवर नंबर</h2>
+                <div class="field"><label>Google Apps Script Web App URL</label><input type="url" id="sScriptUrl" placeholder="https://script.google.com/macros/s/.../exec" /></div>
+                <div class="grid-2">
+                  <div class="field"><label>Kalam (Tempo 1) नंबर</label><input type="tel" id="sKalamPhone" placeholder="मोबाइल नंबर" /></div>
+                  <div class="field"><label>Bharat (Tempo 2) नंबर</label><input type="tel" id="sBharatPhone" placeholder="मोबाइल नंबर" /></div>
+                </div>
+                <div class="modal-btns">
+                  <button class="btn-cancel" onclick="closeModal('settingsModal')">बंद करें</button>
+                  <button class="btn-primary" onclick="saveSettings()">सेव करें</button>
+                </div>
+              </div>
+            </div>
+            <script>
+              const TRANSPORTS = {
+                'VRL Logistics': { phone: '08877180491', track: 'https://www.vrlgroup.in/track_consignment.aspx', addr: 'अहियापुर, मुजफ्फरपुर' },
+                'DTDC Express': { phone: '07004729460', track: 'https://www.dtdc.com/track-your-shipment/', addr: 'पताही चौक / इमलीचट्टी, मुजफ्फरपुर' },
+                'OM Logistics': { phone: '+917669005500', track: 'https://www.omlogistics.co.in', addr: '48 सरैयागंज / कांटी-पताही, मुजफ्फरपुर' },
+                'V-Xpress': { phone: '9870242243', track: 'https://www.vxpress.in', addr: 'पताही जगन्नाथ, रीवा रोड, मुजफ्फरपुर' },
+                'Delhivery': { phone: '', track: 'https://www.delhivery.com/tracking', addr: 'मुजफ्फरपुर कार्गो हब' },
+                'Shree Azad Transolutions': { phone: '01207160716', track: 'https://www.shreeazad.com', addr: 'मुजफ्फरपुर गोडाउन' }
+              };
+              let records = JSON.parse(localStorage.getItem('afz_records') || '[]');
+              let config = JSON.parse(localStorage.getItem('afz_config') || '{"scriptUrl":"","kalamPhone":"","bharatPhone":""}');
+              let currentFilter = 'ALL';
+              function init() {
+                document.getElementById('fDate').valueAsDate = new Date();
+                updateSyncBadge(); renderDirectory(); renderList();
+                if (config.scriptUrl) syncFromSheet(true);
+              }
+              function updateSyncBadge() {
+                const dot = document.getElementById('syncDot'), txt = document.getElementById('syncText');
+                if (config.scriptUrl) { dot.classList.add('connected'); txt.textContent = 'Google Sheet Connected'; }
+                else { dot.classList.remove('connected'); txt.textContent = 'Local Mode (Sheet Link जोड़ें)'; }
+              }
+              function switchView(v) {
+                document.getElementById('viewTracker').style.display = v === 'tracker' ? 'block' : 'none';
+                document.getElementById('viewDirectory').style.display = v === 'directory' ? 'block' : 'none';
+                document.getElementById('navTracker').classList.toggle('active', v === 'tracker');
+                document.getElementById('navDirectory').classList.toggle('active', v === 'directory');
+              }
+              function setFilter(s, el) {
+                currentFilter = s; document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                el.classList.add('active'); renderList();
+              }
+              function getBadgeClass(s) {
+                if (s === 'Arrived at Godown') return 'b-arrived';
+                if (s === 'Tempo Sent') return 'b-tempo';
+                if (s === 'Undelivered / Issue') return 'b-issue';
+                if (s === 'Delivered') return 'b-delivered';
+                return 'b-transit';
+              }
+              function renderList() {
+                const q = document.getElementById('searchInput').value.toLowerCase().trim();
+                const list = document.getElementById('shipmentList');
+                document.getElementById('kTotal').textContent = records.length;
+                document.getElementById('kTransit').textContent = records.filter(r => r.status === 'In-Transit').length;
+                document.getElementById('kArrived').textContent = records.filter(r => r.status === 'Arrived at Godown').length;
+                document.getElementById('kDelivered').textContent = records.filter(r => r.status === 'Delivered').length;
+                const filtered = records.filter(r => (currentFilter === 'ALL' || r.status === currentFilter) && (!q || [r.transport, r.lrNumber, r.origin, r.notes].join(' ').toLowerCase().includes(q)));
+                if (!filtered.length) { list.innerHTML = '<div class="empty">अभी इस लिस्ट में कोई बिल्टी नहीं है। ऊपर <b>"+ नई बिल्टी"</b> दबाएं।</div>'; return; }
+                list.innerHTML = filtered.map(r => {
+                  const idx = records.indexOf(r);
+                  const tInfo = TRANSPORTS[r.transport] || { phone: r.officeContact || '', track: r.trackingLink || 'https://www.google.com' };
+                  const phone = r.officeContact || tInfo.phone;
+                  const trackUrl = r.trackingLink || tInfo.track;
+                  return `<div class="card">
+                    <div class="card-top"><div><div class="transport-name">${r.transport}</div><div class="lr-num">LR: ${r.lrNumber}</div></div><span class="badge ${getBadgeClass(r.status)}">${r.status}</span></div>
+                    <div class="meta"><div>कहाँ से: <b>${r.origin||'-'}</b></div><div>पैकेज: <b>${r.packages||'-'}</b></div><div>डिलीवरी: <b>${r.deliveryType}</b></div><div>तारीख: <b>${r.bookingDate||'-'}</b></div></div>
+                    <div class="controls">
+                      <select onchange="updateField(${idx}, 'status', this.value)">
+                        <option value="In-Transit" ${r.status==='In-Transit'?'selected':''}>🚚 In-Transit</option>
+                        <option value="Arrived at Godown" ${r.status==='Arrived at Godown'?'selected':''}>🏭 Arrived at Godown</option>
+                        <option value="Tempo Sent" ${r.status==='Tempo Sent'?'selected':''}>🛺 Tempo Sent</option>
+                        <option value="Undelivered / Issue" ${r.status==='Undelivered / Issue'?'selected':''}>⚠️ Undelivered / Issue</option>
+                        <option value="Delivered" ${r.status==='Delivered'?'selected':''}>✅ Delivered</option>
+                      </select>
+                      <select onchange="updateField(${idx}, 'assignedTempo', this.value)">
+                        <option value="Pending" ${r.assignedTempo==='Pending'?'selected':''}>टेम्पो: Pending</option>
+                        <option value="AFZ Tempo 1 - Kalam" ${r.assignedTempo==='AFZ Tempo 1 - Kalam'?'selected':''}>1️⃣ Kalam (Tempo 1)</option>
+                        <option value="AFZ Tempo 2 - Bharat" ${r.assignedTempo==='AFZ Tempo 2 - Bharat'?'selected':''}>2️⃣ Bharat (Backup)</option>
+                        <option value="Direct Door Delivery" ${r.assignedTempo==='Direct Door Delivery'?'selected':''}>🏠 Direct Door</option>
+                      </select>
+                    </div>
+                    <div class="btn-row">
+                      <a class="btn-sm btn-track" href="${trackUrl}" target="_blank">🔍 Track</a>
+                      ${phone ? `<a class="btn-sm btn-call" href="tel:${phone}">📞 Call</a>` : `<span class="btn-sm btn-track" style="opacity:0.4;">No Call</span>`}
+                      <button class="btn-sm btn-wa" onclick="shareWhatsApp(${idx})">💬 WhatsApp</button>
+                    </div>
+                  </div>`;
+                }).join('');
+              }
+              function renderDirectory() {
+                document.getElementById('tempoDirList').innerHTML = `
+                  <div class="dir-card"><div class="dir-info"><h3>1️⃣ AFZ Tempo 1 - Kalam</h3><p>पहली प्राथमिकता (गोडाउन पिकअप)</p></div><div>${config.kalamPhone ? `<a class="btn-sm btn-call" href="tel:${config.kalamPhone}">📞 Call</a>` : `<button class="btn-sm btn-track" onclick="openSettingsModal()">+ नंबर</button>`}</div></div>
+                  <div class="dir-card"><div class="dir-info"><h3>2️⃣ AFZ Tempo 2 - Bharat</h3><p>बैकअप टेम्पो ड्राइवर</p></div><div>${config.bharatPhone ? `<a class="btn-sm btn-call" href="tel:${config.bharatPhone}">📞 Call</a>` : `<button class="btn-sm btn-track" onclick="openSettingsModal()">+ नंबर</button>`}</div></div>`;
+                document.getElementById('transportDirList').innerHTML = Object.entries(TRANSPORTS).map(([n, i]) => `<div class="dir-card"><div class="dir-info"><h3>${n}</h3><p>${i.addr}</p></div><div style="display:flex;gap:6px;"><a class="btn-sm btn-track" href="${i.track}" target="_blank">🔍 Track</a>${i.phone ? `<a class="btn-sm btn-call" href="tel:${i.phone}">📞 Call</a>` : ''}</div></div>`).join('');
+              }
+              function openAddModal() { document.getElementById('addModal').classList.add('open'); }
+              function openSettingsModal() {
+                document.getElementById('sScriptUrl').value = config.scriptUrl || '';
+                document.getElementById('sKalamPhone').value = config.kalamPhone || '';
+                document.getElementById('sBharatPhone').value = config.bharatPhone || '';
+                document.getElementById('settingsModal').classList.add('open');
+              }
+              function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+              function saveSettings() {
+                config = { scriptUrl: document.getElementById('sScriptUrl').value.trim(), kalamPhone: document.getElementById('sKalamPhone').value.trim(), bharatPhone: document.getElementById('sBharatPhone').value.trim() };
+                localStorage.setItem('afz_config', JSON.stringify(config));
+                updateSyncBadge(); renderDirectory(); closeModal('settingsModal');
+                if (config.scriptUrl) syncFromSheet();
+              }
+              async function saveNewBilty() {
+                const lr = document.getElementById('fLr').value.trim();
+                if (!lr) { alert('LR नंबर डालें'); return; }
+                const t = document.getElementById('fTransport').value, ti = TRANSPORTS[t] || { phone: '', track: '' };
+                const item = { bookingDate: document.getElementById('fDate').value, transport: t, lrNumber: lr, origin: document.getElementById('fOrigin').value.trim(), packages: document.getElementById('fPkgs').value.trim(), deliveryType: document.getElementById('fDeliveryType').value, status: document.getElementById('fStatus').value, assignedTempo: document.getElementById('fTempo').value, officeContact: ti.phone, trackingLink: ti.track, notes: document.getElementById('fNotes').value.trim() };
+                records.unshift(item); localStorage.setItem('afz_records', JSON.stringify(records));
+                renderList(); closeModal('addModal');
+                if (config.scriptUrl) {
+                  try { await fetch(config.scriptUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'add', data: item }) }); } catch (e) {}
+                }
+              }
+              async function updateField(idx, field, val) {
+                records[idx][field] = val; localStorage.setItem('afz_records', JSON.stringify(records)); renderList();
+                if (config.scriptUrl && records[idx].rowNumber) {
+                  try { await fetch(config.scriptUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'update', rowNumber: records[idx].rowNumber, data: { [field]: val } }) }); } catch (e) {}
+                }
+              }
+              async function syncFromSheet(silent) {
+                if (!config.scriptUrl) { if (!silent) openSettingsModal(); return; }
+                document.getElementById('syncText').textContent = 'Syncing...';
+                try {
+                  const res = await fetch(config.scriptUrl), json = await res.json();
+                  if (json.status === 'success' && Array.isArray(json.records)) { records = json.records.reverse(); localStorage.setItem('afz_records', JSON.stringify(records)); renderList(); document.getElementById('syncText').textContent = 'Google Sheet Synced ✓'; }
+                } catch (e) { document.getElementById('syncText').textContent = 'Sync Error'; }
+              }
+              function shareWhatsApp(idx) {
+                const r = records[idx];
+                const h = r.status === 'Delivered' ? '✅ *MATERIAL DELIVERED UPDATE*' : r.status === 'Arrived at Godown' ? '🏭 *ARRIVED AT GODOWN*' : '📦 *AFZ TRANSPORT UPDATE*';
+                const msg = `${h}\n*Company:* Afzal Furniture Pvt. Ltd.\n*Transport:* ${r.transport}\n*LR No.:* ${r.lrNumber}\n*Packages:* ${r.packages||'N/A'}\n*Tempo:* ${r.assignedTempo}\n*Status:* *${r.status}*`;
+                window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+              }
+              init();
+            </script>
+          </body>
+          </html>
+          EOF
 
       - name: 3. Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: 4. Setup Java 21 (Android Gradle)
+      - name: 4. Setup Java 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: 5. Install Dependencies & Generate Android Project
+      - name: 5. Install & Sync Android Project
         run: |
           npm install
           npx cap add android

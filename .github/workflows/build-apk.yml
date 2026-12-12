@@ -16,6 +16,7 @@ jobs:
       - name: 2. Extract ZIP automatically if uploaded
         run: |
           if ls *.zip 1> /dev/null 2>&1; then
+            echo "ZIP file found, extracting..."
             unzip -o "*.zip" -d extracted_temp
             if [ -f "extracted_temp/package.json" ]; then
               cp -rf extracted_temp/* .
@@ -27,17 +28,21 @@ jobs:
             fi
             rm -rf extracted_temp
           fi
+          if [ ! -f "package.json" ]; then
+            echo "ERROR: package.json nahi mila! Kripya pehle AFZ_Transport_APK_GitHub_YML_Project.zip upload karein."
+            exit 1
+          fi
 
       - name: 3. Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
-      - name: 4. Setup Java 17
+      - name: 4. Setup Java 21 (Android Gradle)
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: 5. Install Dependencies & Generate Android Project
         run: |

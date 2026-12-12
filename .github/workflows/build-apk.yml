@@ -76,7 +76,9 @@ jobs:
               .meta { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; font-size: 12px; color: var(--muted); }
               .meta span b { color: var(--text); }
               .controls { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-              select { background: var(--card-light); color: var(--text); border: 1px solid var(--border); padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 600; width: 100%; }
+              select, .custom-tempo-input { background: var(--card-light); color: var(--text); border: 1px solid var(--border); padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 600; width: 100%; }
+              .custom-tempo-box { margin-top: 8px; display: flex; gap: 6px; }
+              .custom-tempo-box button { background: var(--yellow); color: var(--black); border: none; padding: 0 12px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
               .btn-row { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 6px; }
               .btn-sm { padding: 8px 6px; border-radius: 8px; border: none; font-size: 11px; font-weight: 700; cursor: pointer; text-align: center; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
               .btn-track { background: #2C2C2E; color: var(--text); border: 1px solid var(--border); }
@@ -186,12 +188,19 @@ jobs:
                 </div>
                 <div class="grid-2">
                   <div class="field"><label>टेम्पो ड्राइवर</label>
-                    <select id="fTempo">
-                      <option value="Pending">Pending</option><option value="AFZ Tempo 1 - Kalam">AFZ Tempo 1 - Kalam (1st)</option>
-                      <option value="AFZ Tempo 2 - Bharat">AFZ Tempo 2 - Bharat (2nd)</option><option value="Direct Door Delivery">Direct Door Delivery</option>
+                    <select id="fTempo" onchange="toggleCustomTempoAdd()">
+                      <option value="Pending">Pending</option>
+                      <option value="AFZ Transport Kalam">1️⃣ AFZ Transport Kalam</option>
+                      <option value="Nasim ji">2️⃣ Nasim ji</option>
+                      <option value="OTHER_CUSTOM">3️⃣ Other (Type Name)</option>
+                      <option value="Direct Door Delivery">Direct Door Delivery</option>
                     </select>
                   </div>
                   <div class="field"><label>बुकिंग तारीख</label><input type="date" id="fDate" /></div>
+                </div>
+                <div class="field" id="fCustomTempoWrap" style="display:none;">
+                  <label>दूसरे टेम्पो वाले का नाम लिखें *</label>
+                  <input type="text" id="fCustomTempo" placeholder="उदा. Raju Tempo / बाहर का टेम्पो" />
                 </div>
                 <div class="field"><label>नोट्स / भाड़ा</label><input type="text" id="fNotes" placeholder="To-Pay ₹2500 या लोकेशन" /></div>
                 <div class="modal-btns">
@@ -205,8 +214,8 @@ jobs:
                 <h2>⚙ Google Sheet & ड्राइवर नंबर</h2>
                 <div class="field"><label>Google Apps Script Web App URL</label><input type="url" id="sScriptUrl" placeholder="https://script.google.com/macros/s/.../exec" /></div>
                 <div class="grid-2">
-                  <div class="field"><label>Kalam (Tempo 1) नंबर</label><input type="tel" id="sKalamPhone" placeholder="मोबाइल नंबर" /></div>
-                  <div class="field"><label>Bharat (Tempo 2) नंबर</label><input type="tel" id="sBharatPhone" placeholder="मोबाइल नंबर" /></div>
+                  <div class="field"><label>AFZ Transport Kalam नंबर</label><input type="tel" id="sKalamPhone" placeholder="मोबाइल नंबर" /></div>
+                  <div class="field"><label>Nasim ji (2nd) नंबर</label><input type="tel" id="sNasimPhone" placeholder="मोबाइल नंबर" /></div>
                 </div>
                 <div class="modal-btns">
                   <button class="btn-cancel" onclick="closeModal('settingsModal')">बंद करें</button>
@@ -221,11 +230,14 @@ jobs:
                 'OM Logistics': { phone: '+917669005500', track: 'https://www.omlogistics.co.in', addr: '48 सरैयागंज / कांटी-पताही, मुजफ्फरपुर' },
                 'V-Xpress': { phone: '9870242243', track: 'https://www.vxpress.in', addr: 'पताही जगन्नाथ, रीवा रोड, मुजफ्फरपुर' },
                 'Delhivery': { phone: '', track: 'https://www.delhivery.com/tracking', addr: 'मुजफ्फरपुर कार्गो हब' },
-                'Shree Azad Transolutions': { phone: '01207160716', track: 'https://www.shreeazad.com', addr: 'मुजफ्फरपुर गोडाउन' }
+                'Shree Azad Cargo': { phone: '7991193194', track: 'http://www.shreeazadcargo.in', addr: 'मुजफ्फरपुर वेयरहाउस / गोडाउन' }
               };
+              const PRESET_TEMPOS = ['Pending', 'AFZ Transport Kalam', 'Nasim ji', 'Direct Door Delivery'];
               let records = JSON.parse(localStorage.getItem('afz_records') || '[]');
-              let config = JSON.parse(localStorage.getItem('afz_config') || '{"scriptUrl":"","kalamPhone":"","bharatPhone":""}');
+              let config = JSON.parse(localStorage.getItem('afz_config') || '{"scriptUrl":"","kalamPhone":"","nasimPhone":""}');
               let currentFilter = 'ALL';
+              let customEditingIdx = -1;
+
               function init() {
                 document.getElementById('fDate').valueAsDate = new Date();
                 updateSyncBadge(); renderDirectory(); renderList();
@@ -253,6 +265,26 @@ jobs:
                 if (s === 'Delivered') return 'b-delivered';
                 return 'b-transit';
               }
+              function toggleCustomTempoAdd() {
+                const val = document.getElementById('fTempo').value;
+                document.getElementById('fCustomTempoWrap').style.display = val === 'OTHER_CUSTOM' ? 'block' : 'none';
+              }
+              function handleCardTempoSelect(idx, val) {
+                if (val === 'OTHER_CUSTOM') {
+                  customEditingIdx = idx;
+                  renderList();
+                } else {
+                  customEditingIdx = -1;
+                  updateField(idx, 'assignedTempo', val);
+                }
+              }
+              function saveCardCustomTempo(idx) {
+                const inp = document.getElementById('customTempoInp_' + idx);
+                const name = inp ? inp.value.trim() : '';
+                if (!name) { alert('टेम्पो का नाम लिखें'); return; }
+                customEditingIdx = -1;
+                updateField(idx, 'assignedTempo', name);
+              }
               function renderList() {
                 const q = document.getElementById('searchInput').value.toLowerCase().trim();
                 const list = document.getElementById('shipmentList');
@@ -260,13 +292,16 @@ jobs:
                 document.getElementById('kTransit').textContent = records.filter(r => r.status === 'In-Transit').length;
                 document.getElementById('kArrived').textContent = records.filter(r => r.status === 'Arrived at Godown').length;
                 document.getElementById('kDelivered').textContent = records.filter(r => r.status === 'Delivered').length;
-                const filtered = records.filter(r => (currentFilter === 'ALL' || r.status === currentFilter) && (!q || [r.transport, r.lrNumber, r.origin, r.notes].join(' ').toLowerCase().includes(q)));
+                const filtered = records.filter(r => (currentFilter === 'ALL' || r.status === currentFilter) && (!q || [r.transport, r.lrNumber, r.origin, r.notes, r.assignedTempo].join(' ').toLowerCase().includes(q)));
                 if (!filtered.length) { list.innerHTML = '<div class="empty">अभी इस लिस्ट में कोई बिल्टी नहीं है। ऊपर <b>"+ नई बिल्टी"</b> दबाएं।</div>'; return; }
                 list.innerHTML = filtered.map(r => {
                   const idx = records.indexOf(r);
                   const tInfo = TRANSPORTS[r.transport] || { phone: r.officeContact || '', track: r.trackingLink || 'https://www.google.com' };
                   const phone = r.officeContact || tInfo.phone;
                   const trackUrl = r.trackingLink || tInfo.track;
+                  const curTempo = r.assignedTempo || 'Pending';
+                  const isCustomSaved = curTempo && !PRESET_TEMPOS.includes(curTempo);
+                  const showCustomBox = (customEditingIdx === idx) || isCustomSaved;
                   return `<div class="card">
                     <div class="card-top"><div><div class="transport-name">${r.transport}</div><div class="lr-num">LR: ${r.lrNumber}</div></div><span class="badge ${getBadgeClass(r.status)}">${r.status}</span></div>
                     <div class="meta"><div>कहाँ से: <b>${r.origin||'-'}</b></div><div>पैकेज: <b>${r.packages||'-'}</b></div><div>डिलीवरी: <b>${r.deliveryType}</b></div><div>तारीख: <b>${r.bookingDate||'-'}</b></div></div>
@@ -278,13 +313,15 @@ jobs:
                         <option value="Undelivered / Issue" ${r.status==='Undelivered / Issue'?'selected':''}>⚠️ Undelivered / Issue</option>
                         <option value="Delivered" ${r.status==='Delivered'?'selected':''}>✅ Delivered</option>
                       </select>
-                      <select onchange="updateField(${idx}, 'assignedTempo', this.value)">
-                        <option value="Pending" ${r.assignedTempo==='Pending'?'selected':''}>टेम्पो: Pending</option>
-                        <option value="AFZ Tempo 1 - Kalam" ${r.assignedTempo==='AFZ Tempo 1 - Kalam'?'selected':''}>1️⃣ Kalam (Tempo 1)</option>
-                        <option value="AFZ Tempo 2 - Bharat" ${r.assignedTempo==='AFZ Tempo 2 - Bharat'?'selected':''}>2️⃣ Bharat (Backup)</option>
-                        <option value="Direct Door Delivery" ${r.assignedTempo==='Direct Door Delivery'?'selected':''}>🏠 Direct Door</option>
+                      <select onchange="handleCardTempoSelect(${idx}, this.value)">
+                        <option value="Pending" ${curTempo==='Pending'?'selected':''}>टेम्पो: Pending</option>
+                        <option value="AFZ Transport Kalam" ${curTempo==='AFZ Transport Kalam'?'selected':''}>1️⃣ AFZ Transport Kalam</option>
+                        <option value="Nasim ji" ${curTempo==='Nasim ji'?'selected':''}>2️⃣ Nasim ji</option>
+                        <option value="OTHER_CUSTOM" ${showCustomBox?'selected':''}>3️⃣ ${isCustomSaved ? curTempo : 'Other (Type Name)'}</option>
+                        <option value="Direct Door Delivery" ${curTempo==='Direct Door Delivery'?'selected':''}>🏠 Direct Door</option>
                       </select>
                     </div>
+                    ${showCustomBox ? `<div class="custom-tempo-box"><input type="text" class="custom-tempo-input" id="customTempoInp_${idx}" value="${isCustomSaved ? curTempo : ''}" placeholder="टेम्पो ड्राइवर का नाम लिखें..." /><button onclick="saveCardCustomTempo(${idx})">सेव</button></div>` : ''}
                     <div class="btn-row">
                       <a class="btn-sm btn-track" href="${trackUrl}" target="_blank">🔍 Track</a>
                       ${phone ? `<a class="btn-sm btn-call" href="tel:${phone}">📞 Call</a>` : `<span class="btn-sm btn-track" style="opacity:0.4;">No Call</span>`}
@@ -294,21 +331,26 @@ jobs:
                 }).join('');
               }
               function renderDirectory() {
+                const nasimNo = config.nasimPhone || config.bharatPhone || '';
                 document.getElementById('tempoDirList').innerHTML = `
-                  <div class="dir-card"><div class="dir-info"><h3>1️⃣ AFZ Tempo 1 - Kalam</h3><p>पहली प्राथमिकता (गोडाउन पिकअप)</p></div><div>${config.kalamPhone ? `<a class="btn-sm btn-call" href="tel:${config.kalamPhone}">📞 Call</a>` : `<button class="btn-sm btn-track" onclick="openSettingsModal()">+ नंबर</button>`}</div></div>
-                  <div class="dir-card"><div class="dir-info"><h3>2️⃣ AFZ Tempo 2 - Bharat</h3><p>बैकअप टेम्पो ड्राइवर</p></div><div>${config.bharatPhone ? `<a class="btn-sm btn-call" href="tel:${config.bharatPhone}">📞 Call</a>` : `<button class="btn-sm btn-track" onclick="openSettingsModal()">+ नंबर</button>`}</div></div>`;
+                  <div class="dir-card"><div class="dir-info"><h3>1️⃣ AFZ Transport Kalam</h3><p>पहली प्राथमिकता (Primary Pickup)</p></div><div>${config.kalamPhone ? `<a class="btn-sm btn-call" href="tel:${config.kalamPhone}">📞 Call</a>` : `<button class="btn-sm btn-track" onclick="openSettingsModal()">+ नंबर</button>`}</div></div>
+                  <div class="dir-card"><div class="dir-info"><h3>2️⃣ Nasim ji</h3><p>सेकेंडरी टेम्पो ड्राइवर</p></div><div>${nasimNo ? `<a class="btn-sm btn-call" href="tel:${nasimNo}">📞 Call</a>` : `<button class="btn-sm btn-track" onclick="openSettingsModal()">+ नंबर</button>`}</div></div>`;
                 document.getElementById('transportDirList').innerHTML = Object.entries(TRANSPORTS).map(([n, i]) => `<div class="dir-card"><div class="dir-info"><h3>${n}</h3><p>${i.addr}</p></div><div style="display:flex;gap:6px;"><a class="btn-sm btn-track" href="${i.track}" target="_blank">🔍 Track</a>${i.phone ? `<a class="btn-sm btn-call" href="tel:${i.phone}">📞 Call</a>` : ''}</div></div>`).join('');
               }
-              function openAddModal() { document.getElementById('addModal').classList.add('open'); }
+              function openAddModal() {
+                document.getElementById('fCustomTempo').value = '';
+                document.getElementById('fCustomTempoWrap').style.display = 'none';
+                document.getElementById('addModal').classList.add('open');
+              }
               function openSettingsModal() {
                 document.getElementById('sScriptUrl').value = config.scriptUrl || '';
                 document.getElementById('sKalamPhone').value = config.kalamPhone || '';
-                document.getElementById('sBharatPhone').value = config.bharatPhone || '';
+                document.getElementById('sNasimPhone').value = config.nasimPhone || config.bharatPhone || '';
                 document.getElementById('settingsModal').classList.add('open');
               }
               function closeModal(id) { document.getElementById(id).classList.remove('open'); }
               function saveSettings() {
-                config = { scriptUrl: document.getElementById('sScriptUrl').value.trim(), kalamPhone: document.getElementById('sKalamPhone').value.trim(), bharatPhone: document.getElementById('sBharatPhone').value.trim() };
+                config = { scriptUrl: document.getElementById('sScriptUrl').value.trim(), kalamPhone: document.getElementById('sKalamPhone').value.trim(), nasimPhone: document.getElementById('sNasimPhone').value.trim() };
                 localStorage.setItem('afz_config', JSON.stringify(config));
                 updateSyncBadge(); renderDirectory(); closeModal('settingsModal');
                 if (config.scriptUrl) syncFromSheet();
@@ -316,8 +358,14 @@ jobs:
               async function saveNewBilty() {
                 const lr = document.getElementById('fLr').value.trim();
                 if (!lr) { alert('LR नंबर डालें'); return; }
+                let tempoVal = document.getElementById('fTempo').value;
+                if (tempoVal === 'OTHER_CUSTOM') {
+                  const customName = document.getElementById('fCustomTempo').value.trim();
+                  if (!customName) { alert('दूसरे टेम्पो वाले का नाम लिखें'); return; }
+                  tempoVal = customName;
+                }
                 const t = document.getElementById('fTransport').value, ti = TRANSPORTS[t] || { phone: '', track: '' };
-                const item = { bookingDate: document.getElementById('fDate').value, transport: t, lrNumber: lr, origin: document.getElementById('fOrigin').value.trim(), packages: document.getElementById('fPkgs').value.trim(), deliveryType: document.getElementById('fDeliveryType').value, status: document.getElementById('fStatus').value, assignedTempo: document.getElementById('fTempo').value, officeContact: ti.phone, trackingLink: ti.track, notes: document.getElementById('fNotes').value.trim() };
+                const item = { bookingDate: document.getElementById('fDate').value, transport: t, lrNumber: lr, origin: document.getElementById('fOrigin').value.trim(), packages: document.getElementById('fPkgs').value.trim(), deliveryType: document.getElementById('fDeliveryType').value, status: document.getElementById('fStatus').value, assignedTempo: tempoVal, officeContact: ti.phone, trackingLink: ti.track, notes: document.getElementById('fNotes').value.trim() };
                 records.unshift(item); localStorage.setItem('afz_records', JSON.stringify(records));
                 renderList(); closeModal('addModal');
                 if (config.scriptUrl) {

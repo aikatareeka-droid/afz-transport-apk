@@ -162,7 +162,7 @@ jobs:
                       <option value="OM Logistics">OM Logistics</option>
                       <option value="V-Xpress">V-Xpress</option>
                       <option value="Delhivery">Delhivery</option>
-                      <option value="Shree Azad Transolutions">Shree Azad Transolutions</option>
+                      <option value="Shree Azad Cargo">Shree Azad Cargo</option>
                       <option value="Other">अन्य (Other)</option>
                     </select>
                   </div>

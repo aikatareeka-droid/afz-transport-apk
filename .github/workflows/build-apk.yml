@@ -1,0 +1,73 @@
+name: Build AFZ Transport Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Checkout Repository Code
+        uses: actions/checkout@v4
+
+      - name: 2. Extract ZIP automatically if uploaded
+        run: |
+          if ls *.zip 1> /dev/null 2>&1; then
+            unzip -o "*.zip" -d extracted_temp
+            if [ -f "extracted_temp/package.json" ]; then
+              cp -rf extracted_temp/* .
+            else
+              SUBDIR=$(find extracted_temp -maxdepth 2 -name "package.json" -exec dirname {} \; | head -n 1)
+              if [ -n "$SUBDIR" ]; then
+                cp -rf "$SUBDIR"/* .
+              fi
+            fi
+            rm -rf extracted_temp
+          fi
+
+      - name: 3. Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 4. Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 5. Install Dependencies & Generate Android Project
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+
+      - name: 6. Apply AFZ Transport App Icon
+        run: |
+          mkdir -p resources
+          if [ -f "logo.png" ]; then
+            cp logo.png resources/icon.png
+            cp logo.png resources/splash.png
+            npx capacitor-assets generate --android --iconBackgroundColor '#F7DC1B' --splashBackgroundColor '#F7DC1B' || true
+          fi
+          npx cap sync android
+
+      - name: 7. Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: 8. Prepare AFZ_Transport.apk
+        run: |
+          mkdir -p release_apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk release_apk/AFZ_Transport.apk
+
+      - name: 9. Upload Downloadable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AFZ_Transport_APK
+          path: release_apk/AFZ_Transport.apk
